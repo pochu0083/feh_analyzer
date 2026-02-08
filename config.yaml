@@ -1,0 +1,92 @@
+detection:
+  template_matching:
+    threshold: 0.6
+    scales:
+    - 0.6
+    - 0.8
+    - 1.0
+    - 1.2
+    - 1.5
+    method: TM_CCOEFF_NORMED
+  color_ranges:
+    gold_hsv_lower:
+    - 15
+    - 100
+    - 100
+    gold_hsv_upper:
+    - 30
+    - 255
+    - 255
+  regions:
+    star_region_height_ratio: 0.25
+    hero_region_margin: 0.02
+    target_resolution:
+    - 1920
+    - 1080
+    hero_positions:
+    - - 0.174
+      - 0.068
+      - 0.324
+      - 0.185
+    - - 0.293
+      - -0.124
+      - 0.317
+      - 0.19
+    - - 0.002
+      - -0.246
+      - 0.3
+      - 0.184
+    - - -0.293
+      - -0.115
+      - 0.303
+      - 0.172
+    - - -0.177
+      - 0.072
+      - 0.316
+      - 0.184
+    star_rectangles:
+    - - 0.5226666666666666
+      - 0.6154422788605697
+      - 0.8346666666666667
+      - 0.6611694152923538
+    - - 0.6346666666666667
+      - 0.424287856071964
+      - 0.9466666666666667
+      - 0.4715142428785607
+    - - 0.348
+      - 0.3065967016491754
+      - 0.656
+      - 0.35157421289355323
+    - - 0.05733333333333333
+      - 0.4257871064467766
+      - 0.36533333333333334
+      - 0.4707646176911544
+    - - 0.17333333333333334
+      - 0.616191904047976
+      - 0.48133333333333334
+      - 0.6604197901049476
+    reference_resolution:
+    - 750
+    - 1334
+validation:
+  required_checks: 3
+  min_resolution:
+  - 400
+  - 700
+  aspect_ratio_range:
+  - 0.45
+  - 0.65
+output:
+  default_format: json
+  include_debug_images: false
+  confidence_threshold: 0.7
+  data_dir: data
+  sessions_dir: data/sessions
+  debug_dir: data/debug
+templates:
+  base_dir: templates
+  subdirs:
+    zero_star: 0star
+    three_star: 3star
+    four_star: 4star
+    five_star: 5star

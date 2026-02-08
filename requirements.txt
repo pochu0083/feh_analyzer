@@ -1,0 +1,15 @@
+# FEH Summoning Analyzer - Python Dependencies
+
+# Core dependencies
+opencv-python>=4.8.0
+numpy>=1.24.0
+Pillow>=10.0.0
+click>=8.1.0
+PyYAML>=6.0
+
+# Optional dependencies for future features
+# pytesseract>=0.3.10  # OCR fallback (uncomment when needed)
+
+# Development dependencies
+pytest>=7.4.0
+pytest-cov>=4.1.0

@@ -1,0 +1,407 @@
+{
+  "total_images": 8,
+  "successful": 8,
+  "failed": 0,
+  "results": [
+    {
+      "filename": "IMG_4445.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4496.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4515.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4595.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4625.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4642.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4725.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    },
+    {
+      "filename": "IMG_4737.PNG",
+      "success": true,
+      "validation_passed": true,
+      "heroes": [
+        {
+          "position": 0,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 1,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 2,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 3,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        },
+        {
+          "position": 4,
+          "stars": 0,
+          "confidence": 0.0,
+          "detected": false
+        }
+      ],
+      "statistics": {
+        "total_heroes": 5,
+        "detected": 0,
+        "not_detected": 5,
+        "three_star": 0,
+        "four_star": 0,
+        "five_star": 0,
+        "three_star_rate": 0.0,
+        "four_star_rate": 0.0,
+        "five_star_rate": 0.0,
+        "avg_confidence": 0.0
+      },
+      "error_message": null
+    }
+  ]
+}
