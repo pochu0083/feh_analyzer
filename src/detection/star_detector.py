@@ -189,10 +189,10 @@ class StarDetector:
                 # Don't use low confidence template matches
                 match_result = None
 
-            # Special check for Hero 3: if template strongly disagrees with color detection
-            # (Hero 3 has tricky lighting where 4★ silver < background silver)
-            if position == 2 and match_result and match_result.star_rating == 4:
-                # If color says 4-star but template strongly says 0-star, trust template
+            # Special check: if template strongly disagrees with color detection (safety check)
+            # If color says 4-star but template strongly says 0-star, trust template
+            # (Helps catch blue orbs and other edge cases)
+            if match_result and match_result.star_rating == 4:
                 if best_template_match and best_template_match.star_rating == 0 and best_template_conf > 0.70:
                     match_result = None  # Override to unopened
 
@@ -339,37 +339,37 @@ class StarDetector:
             'bronze': bronze_pct * 100
         }
 
-        # Position-specific silver thresholds (based on template analysis with #a0bbc3)
-        # Background silver: [2.86%, 25.15%, 28.60%, 19.31%, 2.08%]
-        # 4-star silver: [12.22%, 26.92%, 23.38%, 24.31%, 11.42%]
+        # Position-specific silver thresholds (based on HALVED template analysis with #a0bbc3)
+        # Background silver: [0.77%, 27.60%, 20.62%, 20.56%, 0.00%]
+        # 4-star silver: [11.67%, 30.62%, 24.75%, 25.87%, 12.19%]
         position_silver_thresholds = {
-            0: 0.0754,   # Hero 1: Midpoint 7.54%
-            1: 0.2604,   # Hero 2: Midpoint 26.04%
-            2: 0.2599,   # Hero 3: Midpoint 25.99% (NOTE: 4★ < background!)
-            3: 0.2181,   # Hero 4: Midpoint 21.81%
-            4: 0.0675,   # Hero 5: Midpoint 6.75%
+            0: 0.0622,   # Hero 1: Midpoint 6.22%
+            1: 0.2911,   # Hero 2: Midpoint 29.11%
+            2: 0.2268,   # Hero 3: Midpoint 22.68% (Fixed: 4★ > background now!)
+            3: 0.2322,   # Hero 4: Midpoint 23.22%
+            4: 0.0610,   # Hero 5: Midpoint 6.10%
         }
 
-        # Classification based on template analysis:
-        # 5★: ≥6% gold (measured range: 6.63%-7.07%)
-        # 3★: ≥5% bronze (measured range: 5.09%-5.51%)
+        # Classification based on halved template analysis:
+        # 5★: ≥1.5% gold (measured range: 1.27%-2.45%)
+        # 3★: ≥2.2% bronze (measured range: 2.18%-2.74%)
         # 4★: position-specific silver thresholds
         # Unopened: None of the conditions match
 
         # Check 5-star first (gold is distinctive)
-        gold_threshold = 0.06  # At least 6% gold
+        gold_threshold = 0.015  # At least 1.5% gold
         if gold_pct >= gold_threshold:
             # Check if silver is overwhelmingly dominant (suggesting 4★ not 5★)
-            if silver_pct > 0.40 and silver_pct > gold_pct * 6:
+            if silver_pct > 0.30 and silver_pct > gold_pct * 10:
                 # Silver is much more dominant, likely 4-star
                 pass  # Fall through to 4-star check
             else:
                 # Gold detected - this is a 5-star
-                confidence = min(1.0, 0.5 + (gold_pct / 0.07) * 0.5)
+                confidence = min(1.0, 0.5 + (gold_pct / 0.025) * 0.5)
                 return 5, confidence, color_percentages
 
         # Check 3-star second (bronze is distinctive)
-        bronze_threshold = 0.049  # At least 4.9% bronze
+        bronze_threshold = 0.022  # At least 2.2% bronze
         if bronze_pct >= bronze_threshold:
             # Check if silver is overwhelmingly dominant (suggesting 4★ not 3★)
             if silver_pct > 0.40 and silver_pct > bronze_pct * 8:
@@ -377,29 +377,19 @@ class StarDetector:
                 pass  # Fall through to 4-star check
             else:
                 # Bronze detected - this is a 3-star
-                confidence = min(1.0, 0.5 + (bronze_pct / 0.055) * 0.5)
+                confidence = min(1.0, 0.5 + (bronze_pct / 0.028) * 0.5)
                 return 3, confidence, color_percentages
 
         # Check 4-star last (silver with position-specific threshold)
         silver_threshold = position_silver_thresholds.get(position, 0.10)
 
-        # Special handling for Hero 3 where 4★ silver < background silver
-        if position == 2:  # Hero 3
-            # For Hero 3 with new silver color #a0bbc3:
-            # 4-star: 23.38%, Background: 28.60%, 3-star: 13.04%
-            # Detect 4-star when silver is between 3-star and background
-            if 0.20 <= silver_pct <= 0.27:
-                # Silver in 4-star range (below background)
-                confidence = 0.85
-                return 4, confidence, color_percentages
-        else:
-            # For other heroes, check if silver exceeds threshold
-            if silver_pct > silver_threshold:
-                # Silver detected - this is a 4-star
-                # Higher silver percentage = higher confidence (relative to threshold)
-                excess = silver_pct - silver_threshold
-                confidence = min(0.95, 0.70 + excess * 2)
-                return 4, confidence, color_percentages
+        # Check if silver exceeds threshold (works for all heroes with halved templates)
+        if silver_pct > silver_threshold:
+            # Silver detected - this is a 4-star
+            # Higher silver percentage = higher confidence (relative to threshold)
+            excess = silver_pct - silver_threshold
+            confidence = min(0.95, 0.70 + excess * 2)
+            return 4, confidence, color_percentages
 
         # No clear star color detected - unopened orb
         return None, 0.0, color_percentages
