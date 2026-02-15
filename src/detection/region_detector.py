@@ -198,6 +198,7 @@ class RegionDetector:
     ) -> List[Dict[str, any]]:
         """
         Extract star regions using predefined rectangle positions.
+        Handles different aspect ratios by scaling based on reference resolution.
 
         Args:
             image: Input image
@@ -209,6 +210,27 @@ class RegionDetector:
         height, width = image.shape[:2]
         star_regions = []
 
+        # Get reference resolution from config
+        ref_resolution = self.config.get('detection.regions.reference_resolution', [750, 1334])
+        ref_width, ref_height = ref_resolution
+        ref_aspect = ref_width / ref_height
+        img_aspect = width / height
+
+        # Calculate scaling factors accounting for aspect ratio
+        # If image is wider than reference, scale by height; if taller, scale by width
+        if img_aspect > ref_aspect:
+            # Image is wider - scale by height and center horizontally
+            scale = height / ref_height
+            scaled_width = ref_width * scale
+            x_offset = (width - scaled_width) / 2
+            y_offset = 0
+        else:
+            # Image is taller/same - scale by width and center vertically
+            scale = width / ref_width
+            scaled_height = ref_height * scale
+            x_offset = 0
+            y_offset = (height - scaled_height) / 2
+
         # Also get hero regions for hero_bbox
         heroes = self.extract_hero_regions(image, num_heroes)
 
@@ -216,11 +238,11 @@ class RegionDetector:
             # Get normalized coordinates [x1_ratio, y1_ratio, x2_ratio, y2_ratio]
             x1_ratio, y1_ratio, x2_ratio, y2_ratio = self.star_rectangles[i]
 
-            # Convert to absolute pixels
-            x1 = int(x1_ratio * width)
-            y1 = int(y1_ratio * height)
-            x2 = int(x2_ratio * width)
-            y2 = int(y2_ratio * height)
+            # Convert to absolute pixels with aspect ratio correction
+            x1 = int(x_offset + x1_ratio * ref_width * scale)
+            y1 = int(y_offset + y1_ratio * ref_height * scale)
+            x2 = int(x_offset + x2_ratio * ref_width * scale)
+            y2 = int(y_offset + y2_ratio * ref_height * scale)
 
             # Calculate width and height
             w = x2 - x1

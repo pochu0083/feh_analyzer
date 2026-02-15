@@ -326,6 +326,14 @@ class StarDetector:
         silver_mask = create_mask(silver_rgb)
         bronze_mask = create_mask(bronze_rgb)
 
+        # Add HSV-based gold detection for cross-device robustness
+        # RGB matching is too narrow for iPad/different screen color profiles
+        hsv_image = cv2.cvtColor(star_image, cv2.COLOR_BGR2HSV)
+        gold_hsv_lower = np.array(self.config.get('detection.color_ranges.gold_hsv_lower', [15, 100, 100]))
+        gold_hsv_upper = np.array(self.config.get('detection.color_ranges.gold_hsv_upper', [30, 255, 255]))
+        gold_mask_hsv = cv2.inRange(hsv_image, gold_hsv_lower, gold_hsv_upper)
+        gold_mask = cv2.bitwise_or(gold_mask, gold_mask_hsv)
+
         # Calculate percentages
         total_pixels = star_image.shape[0] * star_image.shape[1]
         gold_pct = np.count_nonzero(gold_mask) / total_pixels

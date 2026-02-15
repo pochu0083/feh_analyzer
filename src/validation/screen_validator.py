@@ -2,6 +2,7 @@
 
 import cv2
 import numpy as np
+from pathlib import Path
 from typing import Dict, Tuple, List
 
 from ..utils.image_utils import get_image_dimensions, get_aspect_ratio
@@ -83,6 +84,16 @@ class SummoningScreenValidator:
         self.min_aspect_ratio, self.max_aspect_ratio = aspect_range
         self.required_checks = self.config.get('validation.required_checks', 4)
 
+        # Load validation template if available
+        self.validation_template = None
+        self.template_region = self.config.get('validation.template_region', None)
+        self.template_threshold = self.config.get('validation.template_threshold', 0.7)
+        template_path = Path(self.config.get('templates.base_dir', 'templates')) / 'validation' / 'screen_template.png'
+        if template_path.exists():
+            self.validation_template = cv2.imread(str(template_path))
+            if self.validation_template is not None:
+                self.validation_template = cv2.cvtColor(self.validation_template, cv2.COLOR_BGR2GRAY)
+
     def validate(self, image: np.ndarray) -> ValidationResult:
         """
         Validate that image is a summoning screen.
@@ -101,6 +112,8 @@ class SummoningScreenValidator:
         self._check_color_signature(image, result)
         self._check_hero_regions(image, result)
         self._check_star_regions(image, result)
+        if self.validation_template is not None:
+            self._check_screen_template(image, result)
 
         # Calculate overall validity
         result.calculate_validity(self.required_checks)
@@ -227,6 +240,72 @@ class SummoningScreenValidator:
 
         message = f"Gold in hero region: {gold_ratio:.2%}"
         result.add_check("star_regions", passed, message)
+
+
+    def _check_screen_template(self, image: np.ndarray, result: ValidationResult):
+        """
+        Check if the validation template matches in the expected region.
+
+        Uses the template image captured by define_validation_region tool.
+        Matches within the configured region, scaling the template to fit
+        different resolutions.
+        """
+        height, width = image.shape[:2]
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        # Extract the search region from the image
+        if self.template_region:
+            x1_r, y1_r, x2_r, y2_r = self.template_region
+            # Get reference resolution for scaling
+            ref_res = self.config.get('detection.regions.reference_resolution', [width, height])
+            ref_w, ref_h = ref_res
+            ref_aspect = ref_w / ref_h
+            img_aspect = width / height
+
+            if img_aspect > ref_aspect:
+                scale = height / ref_h
+                x_offset = (width - ref_w * scale) / 2
+                y_offset = 0
+            else:
+                scale = width / ref_w
+                x_offset = 0
+                y_offset = (height - ref_h * scale) / 2
+
+            x1 = int(x_offset + x1_r * ref_w * scale)
+            y1 = int(y_offset + y1_r * ref_h * scale)
+            x2 = int(x_offset + x2_r * ref_w * scale)
+            y2 = int(y_offset + y2_r * ref_h * scale)
+
+            # Add margin around region for tolerance
+            margin_x = int((x2 - x1) * 0.3)
+            margin_y = int((y2 - y1) * 0.3)
+            x1 = max(0, x1 - margin_x)
+            y1 = max(0, y1 - margin_y)
+            x2 = min(width, x2 + margin_x)
+            y2 = min(height, y2 + margin_y)
+
+            search_area = gray[y1:y2, x1:x2]
+        else:
+            search_area = gray
+
+        # Scale template to match the search area proportions
+        region_h, region_w = search_area.shape[:2]
+        tmpl_h, tmpl_w = self.validation_template.shape[:2]
+
+        best_confidence = 0.0
+        for s in [0.6, 0.8, 1.0, 1.2, 1.5]:
+            scaled_w = int(tmpl_w * s)
+            scaled_h = int(tmpl_h * s)
+            if scaled_w >= region_w or scaled_h >= region_h or scaled_w < 10 or scaled_h < 10:
+                continue
+            scaled_tmpl = cv2.resize(self.validation_template, (scaled_w, scaled_h))
+            match = cv2.matchTemplate(search_area, scaled_tmpl, cv2.TM_CCOEFF_NORMED)
+            _, max_val, _, _ = cv2.minMaxLoc(match)
+            best_confidence = max(best_confidence, max_val)
+
+        passed = best_confidence >= self.template_threshold
+        message = f"Template match: {best_confidence:.3f} (threshold: {self.template_threshold})"
+        result.add_check("screen_template", passed, message)
 
 
 def validate_summoning_screen(image: np.ndarray) -> ValidationResult:

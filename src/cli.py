@@ -4,6 +4,7 @@ import click
 from pathlib import Path
 import sys
 import glob
+from datetime import datetime
 
 from .analyzer import FEHAnalyzer
 from .utils.config import get_config
@@ -24,20 +25,25 @@ def cli():
 @cli.command()
 @click.argument('images', nargs=-1, type=str, required=True)
 @click.option('--debug', is_flag=True, help='Save debug visualizations')
-@click.option('--output', '-o', type=click.Path(), help='Save results to JSON file')
+@click.option('--output', '-o', type=click.Path(), help='Save results to a specific CSV file')
+@click.option('--append', '-a', is_flag=True, help='Append results to existing CSV instead of creating new file')
 @click.option('--skip-validation', is_flag=True, help='Skip screen validation (analyze anyway)')
 @click.option('--verbose', '-v', is_flag=True, help='Show detailed validation info')
-def analyze(images, debug, output, skip_validation, verbose):
+def analyze(images, debug, output, append, skip_validation, verbose):
     """
     Analyze one or more summoning screenshots.
 
     IMAGES: Path(s) to image file(s) to analyze (supports wildcards)
 
+    Results are saved to CSV files. By default each run creates a new
+    timestamped file in data/results/. Use --append to accumulate results
+    across multiple runs.
+
     Examples:
         feh-analyzer analyze summon.png
-        feh-analyzer analyze summon1.png summon2.png summon3.png
-        feh-analyzer analyze *.png --output results.json
-        feh-analyzer analyze "C:\\Images\\*.png" --output results.json
+        feh-analyzer analyze *.png --output my_results.csv
+        feh-analyzer analyze *.png --append
+        feh-analyzer analyze *.png --output my_results.csv --append
     """
     click.echo(f"\n🔍 FEH Summoning Analyzer")
     click.echo(f"{'='*60}\n")
@@ -87,9 +93,24 @@ def analyze(images, debug, output, skip_validation, verbose):
         results = analyzer.analyze_batch(image_paths, save_debug=debug, skip_validation=skip_validation, verbose=verbose)
         analyzer.print_summary(results)
 
-    # Save to JSON if requested
+    # Determine output CSV path
+    results_dir = Path('data/results')
     if output:
-        analyzer.save_results_json(results, output)
+        csv_path = output
+    elif append:
+        # Find the most recent CSV in data/results/ to append to
+        existing = sorted(results_dir.glob('results_*.csv'), key=lambda p: p.stat().st_mtime, reverse=True) if results_dir.exists() else []
+        if existing:
+            csv_path = str(existing[0])
+        else:
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            csv_path = str(results_dir / f'results_{timestamp}.csv')
+    else:
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        csv_path = str(results_dir / f'results_{timestamp}.csv')
+
+    # Save results to CSV
+    analyzer.save_results_csv(results, csv_path, append=append)
 
 
 @cli.command()
@@ -123,6 +144,28 @@ def extract_templates(image):
     extractor.extract_from_image(image)
 
     click.echo("\n✓ Template extraction complete!")
+
+
+@cli.command()
+@click.argument('image', type=str)
+def define_validation(image):
+    """
+    Define a validation region to identify summoning result screens.
+
+    IMAGE: Path to a known-good summoning result screenshot
+
+    Opens an interactive window to select a UI element unique to the
+    result screen (e.g. 'Hero Check' button). The selected region is
+    saved as a template for validating future screenshots.
+    """
+    from .tools.define_validation_region import ValidationRegionDefiner
+
+    if not Path(image).exists():
+        click.echo(f"Error: Image file not found: {image}", err=True)
+        sys.exit(1)
+
+    definer = ValidationRegionDefiner()
+    definer.define_from_image(image)
 
 
 @cli.command()

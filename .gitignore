@@ -57,3 +57,7 @@ Thumbs.db
 # Config overrides
 config.local.yaml
 nul
+
+#Photoshop files
+PS/
+test_images/

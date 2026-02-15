@@ -5,6 +5,8 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, List, Optional
 import json
+import csv
+from datetime import datetime
 
 from .utils.image_utils import load_image, save_image, get_image_dimensions
 from .preprocessing.image_normalizer import ImagePreprocessor
@@ -278,6 +280,122 @@ class FEHAnalyzer:
 
         except Exception as e:
             print(f"Error saving results: {e}")
+            return False
+
+    def save_results_csv(
+        self,
+        results: List[AnalysisResult],
+        output_path: str,
+        append: bool = False
+    ) -> bool:
+        """
+        Save analysis results to CSV file with summary statistics at the bottom.
+
+        When appending, reads existing data rows, merges with new results,
+        and rewrites the file with updated summary statistics.
+
+        Args:
+            results: List of analysis results
+            output_path: Path to output CSV file
+            append: If True, append to existing file; otherwise overwrite
+
+        Returns:
+            True if successful
+        """
+        try:
+            fieldnames = [
+                'filename', 'hero1_stars', 'hero2_stars', 'hero3_stars',
+                'hero4_stars', 'hero5_stars', 'total_3star', 'total_4star',
+                'total_5star', 'detected_heroes', 'avg_confidence'
+            ]
+            summary_labels = {'TOTAL', 'RATE(%)'}
+
+            path = Path(output_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            file_exists = path.exists() and path.stat().st_size > 0
+
+            # Read existing data rows when appending
+            existing_rows = []
+            if append and file_exists:
+                with open(path, 'r', newline='', encoding='utf-8') as f:
+                    reader = csv.DictReader(f)
+                    for row in reader:
+                        if row.get('filename') not in summary_labels:
+                            existing_rows.append(row)
+
+            # Build new rows from current results
+            new_rows = []
+            for result in results:
+                if not result.success:
+                    continue
+
+                hero_stars = {f'hero{i+1}_stars': 0 for i in range(5)}
+                for det in result.detection_results:
+                    key = f'hero{det.position+1}_stars'
+                    if key in hero_stars:
+                        hero_stars[key] = det.stars
+
+                stats = result.statistics
+                confidences = [d.confidence for d in result.detection_results if d.detected]
+                avg_conf = round(sum(confidences) / len(confidences), 3) if confidences else 0.0
+
+                new_rows.append({
+                    'filename': result.filename,
+                    **hero_stars,
+                    'total_3star': stats.get('three_star', 0),
+                    'total_4star': stats.get('four_star', 0),
+                    'total_5star': stats.get('five_star', 0),
+                    'detected_heroes': stats.get('detected', 0),
+                    'avg_confidence': avg_conf
+                })
+
+            all_rows = existing_rows + new_rows
+
+            # Calculate aggregate summary from all rows
+            total_3 = sum(int(r.get('total_3star', 0)) for r in all_rows)
+            total_4 = sum(int(r.get('total_4star', 0)) for r in all_rows)
+            total_5 = sum(int(r.get('total_5star', 0)) for r in all_rows)
+            total_detected = sum(int(r.get('detected_heroes', 0)) for r in all_rows)
+
+            if total_detected > 0:
+                rate_3 = round(total_3 / total_detected * 100, 1)
+                rate_4 = round(total_4 / total_detected * 100, 1)
+                rate_5 = round(total_5 / total_detected * 100, 1)
+            else:
+                rate_3 = rate_4 = rate_5 = 0.0
+
+            # Write everything: header + data rows + summary
+            with open(path, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+
+                for row in all_rows:
+                    writer.writerow(row)
+
+                # Summary rows
+                writer.writerow({
+                    'filename': 'TOTAL',
+                    'hero1_stars': '', 'hero2_stars': '', 'hero3_stars': '',
+                    'hero4_stars': '', 'hero5_stars': '',
+                    'total_3star': total_3, 'total_4star': total_4,
+                    'total_5star': total_5,
+                    'detected_heroes': total_detected, 'avg_confidence': ''
+                })
+                writer.writerow({
+                    'filename': 'RATE(%)',
+                    'hero1_stars': '', 'hero2_stars': '', 'hero3_stars': '',
+                    'hero4_stars': '', 'hero5_stars': '',
+                    'total_3star': rate_3, 'total_4star': rate_4,
+                    'total_5star': rate_5,
+                    'detected_heroes': '', 'avg_confidence': ''
+                })
+
+            action = "Appended to" if append and file_exists else "Results saved to"
+            print(f"\n{action}: {output_path}")
+            return True
+
+        except Exception as e:
+            print(f"Error saving CSV results: {e}")
             return False
 
     def print_summary(self, results: List[AnalysisResult]):
