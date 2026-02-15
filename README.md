@@ -5,11 +5,12 @@ Analyze Fire Emblem Heroes summoning session screenshots to calculate your 5-sta
 ## Features
 
 - 🎯 **Star Detection**: Automatically detects 3★, 4★, and 5★ heroes from screenshots
-- 📊 **Statistics Tracking**: Track your summoning rates across multiple sessions
-- 🔍 **Screen Validation**: Ensures only valid summoning screens are analyzed
-- 📱 **Multi-Resolution Support**: Works with screenshots from different phone models
-- 💾 **Data Export**: Save results as JSON for further analysis
-- 🎨 **Debug Visualization**: See exactly what was detected
+- 📊 **CSV Output with Statistics**: Results saved to CSV with TOTAL and RATE(%) summary rows
+- 🔍 **Screen Validation**: Template-based validation ensures only summoning result screens are analyzed
+- 📱 **Multi-Device Support**: HSV + RGB color detection works across iPhone and iPad screenshots
+- 📂 **Append Mode**: Accumulate results across multiple scan sessions into one CSV
+- 💾 **Session Tracking**: Track your summoning rates across named sessions (JSON)
+- 🎨 **Debug Visualization**: See detection boxes, validation regions, and match results
 
 ## Installation
 
@@ -67,9 +68,14 @@ With debug visualization:
 python -m src.cli analyze summon.png --debug
 ```
 
-Save results to JSON:
+Save results to a specific CSV file:
 ```bash
-python -m src.cli analyze *.png --output results.json
+python -m src.cli analyze *.png --output my_results.csv
+```
+
+Append results to the most recent CSV:
+```bash
+python -m src.cli analyze *.png --append
 ```
 
 ## Usage Examples
@@ -89,17 +95,17 @@ python -m src.cli analyze "C:\Path1\summon1.png" "D:\Path2\summon2.png"
 
 ### Using the Batch Scripts (Windows)
 
-For easier usage, you can use the provided batch scripts:
+For easier usage, you can use the provided batch scripts.
 
+**In PowerShell**, prefix with `.\`:
+```powershell
+.\analyze.bat "C:\Users\YourName\Pictures\FEH\*.png"
+.\analyze.bat "C:\Users\YourName\Pictures\FEH\*.png" --append
+```
+
+**In Command Prompt**:
 ```bash
-# Extract templates from any image
-extract_templates.bat "C:\Users\YourName\Pictures\FEH\summon1.png"
-
-# Analyze images from any location
 analyze.bat "C:\Users\YourName\Pictures\FEH\summon1.png" "C:\Users\YourName\Pictures\FEH\summon2.png"
-
-# Or with wildcards
-analyze.bat "C:\Users\YourName\Pictures\FEH\*.png"
 ```
 
 Output:
@@ -174,18 +180,22 @@ feh_analyzer/
 │   ├── statistics/             # Statistics tracking
 │   │   └── tracker.py
 │   ├── tools/                  # Helper tools
-│   │   └── extract_templates.py
+│   │   ├── extract_templates.py
+│   │   ├── define_star_regions.py
+│   │   └── define_validation_region.py
 │   └── utils/                  # Utilities
 │       ├── config.py
 │       └── image_utils.py
 ├── templates/                  # Star rating templates
+│   ├── 0star/                  # Unopened orb templates
 │   ├── 3star/
 │   ├── 4star/
-│   └── 5star/
+│   ├── 5star/
+│   └── validation/             # Screen validation templates
 ├── data/                       # Generated data
+│   ├── results/                # CSV output files
 │   ├── sessions/               # Session JSON files
 │   └── debug/                  # Debug images
-├── tests/                      # Test suite
 ├── config.yaml                 # Configuration
 ├── requirements.txt
 └── README.md
@@ -198,16 +208,19 @@ Edit `config.yaml` to customize:
 ```yaml
 detection:
   template_matching:
-    threshold: 0.75          # Confidence threshold (0.0-1.0)
-    scales: [0.8, 1.0, 1.2]  # Template scales to try
-
+    threshold: 0.6            # Confidence threshold (0.0-1.0)
+    scales: [0.6, 0.8, 1.0, 1.2, 1.5]  # Template scales to try
+  color_ranges:
+    gold_hsv_lower: [15, 100, 100]  # HSV lower bound for gold detection
+    gold_hsv_upper: [30, 255, 255]  # HSV upper bound for gold detection
   regions:
-    star_region_height_ratio: 0.18  # Star region height
     target_resolution: [1920, 1080]  # Processing resolution
 
 validation:
-  required_checks: 4  # Minimum validation checks to pass (out of 5)
-  min_resolution: [720, 1280]
+  required_checks: 3          # Minimum heuristic checks to pass
+  min_resolution: [400, 700]
+  template_region: [...]      # Set by define-validation command
+  template_threshold: 0.7     # Template match confidence threshold
 ```
 
 ## How It Works
@@ -215,23 +228,21 @@ validation:
 ### Detection Pipeline
 
 1. **Image Loading**: Loads screenshot using OpenCV
-2. **Normalization**: Resizes to standard resolution while preserving aspect ratio
-3. **Validation**: Checks if image is a valid summoning screen
-   - Aspect ratio check
-   - Color signature analysis
-   - UI element detection
-4. **Region Extraction**: Divides screen into 5 hero regions
-5. **Star Detection**: Uses template matching to identify star ratings
-6. **Statistics**: Calculates rates and aggregates results
+2. **Validation**: Checks if image is a valid summoning result screen
+   - Aspect ratio, resolution, color signature, edge structure checks
+   - Template-based screen validation (hard requirement when configured)
+3. **Preprocessing**: Resizes to standard resolution, applies CLAHE contrast enhancement
+4. **Region Extraction**: Extracts 5 hero star regions using predefined coordinates
+5. **Star Detection**: Dual-method detection (color + template matching)
+6. **Statistics**: Calculates rates and saves to CSV
 
-### Template Matching
+### Star Detection
 
-The star detector uses **multi-scale template matching** with normalized cross-correlation:
+The star detector uses two independent methods, then combines results:
 
-- Extracts star region from bottom of each hero portrait
-- Compares against templates at multiple scales (0.8x, 1.0x, 1.2x)
-- Selects best match above confidence threshold
-- Falls back to "not detected" if confidence too low
+- **Color detection**: Matches pixel colors against known gold/silver/bronze signatures using both RGB tolerance matching and HSV color space detection for cross-device robustness
+- **Template matching**: Multi-scale template matching (`TM_CCOEFF_NORMED`) at scales 0.6-1.5x against extracted star rating templates
+- **Combined logic**: Template results override color results when confidence is high; color results are used otherwise
 
 ## Troubleshooting
 
@@ -260,12 +271,14 @@ python -m src.tools.extract_templates sample_image.png
 
 **Error:** `Image validation failed - may not be a summoning screen`
 
-**Cause:** Image doesn't match expected summoning screen characteristics
+**Cause:** Image doesn't match expected summoning screen characteristics, or screen template didn't match.
 
 **Solutions:**
 - Make sure image is actually a summoning result screen
 - Check that the full screen is visible (not cropped)
-- Try with a different screenshot
+- Use `--debug` to see the validation overlay on the debug image
+- If using a different device (e.g. iPad vs iPhone), capture a device-specific validation template with `define-validation`
+- Use `--skip-validation` to bypass validation temporarily
 
 ### Template extraction window not showing
 
@@ -283,15 +296,32 @@ python -m src.tools.extract_templates sample_image.png
 python -m src.cli analyze [OPTIONS] IMAGES...
 
 Options:
-  --debug        Save debug visualization images
-  --output, -o   Save results to JSON file
+  --debug              Save debug visualization images
+  -o, --output PATH    Save results to a specific CSV file
+  -a, --append         Append results to existing CSV instead of creating new file
+  --skip-validation    Skip summoning screen validation
+  -v, --verbose        Show detailed validation info
 ```
+
+**Output behavior:**
+- Default: creates `data/results/results_YYYYMMDD_HHMMSS.csv` per run
+- `--append`: appends to the most recent CSV in `data/results/`
+- `--output FILE`: writes to the specified path
+- CSV includes TOTAL and RATE(%) summary rows at the bottom
 
 ### extract-templates
 ```bash
-python -m src.tools.extract_templates IMAGE
+python -m src.cli extract-templates IMAGE
 
 Interactive tool to extract star rating templates.
+```
+
+### define-validation
+```bash
+python -m src.cli define-validation IMAGE
+
+Interactive tool to define a screen validation region and capture its template.
+Select a UI element unique to the summoning result screen.
 ```
 
 ### session-create
@@ -356,7 +386,7 @@ analyze.bat "C:\Anywhere\summon1.png" "D:\Elsewhere\summon2.png"
 
 ```bash
 # Analyze all PNG images in a folder
-python -m src.cli analyze "C:\Users\YourName\Pictures\FEH Screenshots\*.png" --output results.json
+python -m src.cli analyze "C:\Users\YourName\Pictures\FEH Screenshots\*.png"
 ```
 
 ### Tips
@@ -364,9 +394,9 @@ python -m src.cli analyze "C:\Users\YourName\Pictures\FEH Screenshots\*.png" --o
 - **Use quotes** around paths with spaces: `"C:\My Files\image.png"`
 - **Backslashes work** on Windows: `C:\Path\To\Image.png`
 - **Forward slashes also work**: `C:/Path/To/Image.png`
-- **Save results** to the project folder or any location you want:
+- **Save results** to any location:
   ```bash
-  python -m src.cli analyze "C:\Images\*.png" --output "D:\Results\my_pulls.json"
+  python -m src.cli analyze "C:\Images\*.png" --output "D:\Results\my_pulls.csv"
   ```
 
 ## Tips for Best Results
@@ -380,17 +410,24 @@ python -m src.cli analyze "C:\Users\YourName\Pictures\FEH Screenshots\*.png" --o
 ## Example Workflow
 
 ```bash
-# 1. Set up templates (one time only)
-python -m src.tools.extract_templates first_summon.png
+# 1. Set up star templates (one time only)
+python -m src.cli extract-templates first_summon.png
 # Extract 3★, 4★, and 5★ templates
 
-# 2. Check templates are loaded
+# 2. Set up screen validation template (one time only)
+python -m src.cli define-validation first_summon.png
+# Select a unique UI element (e.g. "Hero Check" button)
+
+# 3. Check templates are loaded
 python -m src.cli info
 
-# 3. Analyze your summons
-python -m src.cli analyze march_*.png --output march_results.json
+# 4. Analyze your summons (creates timestamped CSV)
+python -m src.cli analyze march_*.png
 
-# 4. (Optional) Track in a session
+# 5. Analyze more and append to the same CSV
+python -m src.cli analyze more_summons_*.png --append
+
+# 6. (Optional) Track in a named session
 python -m src.cli session-create "March Legendary Banner"
 python -m src.cli session-add <session-id> march_*.png
 python -m src.cli session-stats <session-id>
@@ -399,27 +436,19 @@ python -m src.cli session-stats <session-id>
 ## Output Format
 
 ### Console Output
-- Hero-by-hero detection results
-- Aggregate statistics
+- Hero-by-hero detection results with confidence
+- Aggregate statistics with star distribution
 - 5★ rate comparison with expected 6%
 
-### JSON Output
-```json
-{
-  "total_images": 3,
-  "successful": 3,
-  "failed": 0,
-  "results": [ ... ],
-  "aggregate_statistics": {
-    "total_summons": 15,
-    "5_star": 1,
-    "4_star": 5,
-    "3_star": 9,
-    "5_star_rate": 0.0667,
-    "4_star_rate": 0.3333,
-    "3_star_rate": 0.6000
-  }
-}
+### CSV Output (primary)
+Every analysis run produces a CSV file in `data/results/`:
+
+```csv
+filename,hero1_stars,hero2_stars,hero3_stars,hero4_stars,hero5_stars,total_3star,total_4star,total_5star,detected_heroes,avg_confidence
+summon1.png,4,3,5,3,4,2,2,1,5,0.891
+summon2.png,3,4,3,3,4,3,2,0,5,0.875
+TOTAL,,,,,,5,4,1,10,
+RATE(%),,,,,,50.0,40.0,10.0,,
 ```
 
 ## Contributing

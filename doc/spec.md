@@ -25,7 +25,8 @@ feh_analyzer/
 │   ├── 0star/                      # Unopened orb templates
 │   ├── 3star/                      # 3-star templates
 │   ├── 4star/                      # 4-star templates
-│   └── 5star/                      # 5-star templates
+│   ├── 5star/                      # 5-star templates
+│   └── validation/                 # Screen validation templates (*.png)
 └── src/
     ├── cli.py                      # CLI commands (Click)
     ├── analyzer.py                 # Main analysis orchestrator
@@ -48,7 +49,8 @@ feh_analyzer/
         ├── batch_extract_templates.py
         ├── auto_extract_templates.py
         ├── define_regions.py       # Hero region definition GUI
-        └── define_star_regions.py  # Star region definition GUI
+        ├── define_star_regions.py  # Star region definition GUI
+        └── define_validation_region.py  # Validation region/template definition GUI
 ```
 
 ---
@@ -89,9 +91,11 @@ Options:
 
 **Output behavior:**
 - Default: creates `data/results/results_YYYYMMDD_HHMMSS.csv` (unique per run)
-- `--append` without `--output`: appends to `data/results/results.csv`
+- `--append` without `--output`: appends to the most recent `results_*.csv` in `data/results/` (creates new timestamped file if none exist)
 - `--output FILE`: writes to the specified path
 - `--output FILE --append`: appends to the specified path
+
+**CSV format:** One row per image with TOTAL and RATE(%) summary rows at the bottom. When appending, existing data rows are preserved, old summary rows are stripped, and new summary rows are recalculated from all data.
 
 ### `extract-templates`
 
@@ -129,6 +133,16 @@ View statistics for a specific session or list all sessions.
 session-stats [SESSION_ID]
 ```
 
+### `define-validation`
+
+Interactive GUI to define a screen validation region and capture its template.
+
+```
+define-validation <IMAGE>
+```
+
+Select a UI element unique to the summoning result screen (e.g. "Hero Check" button). The selected region is saved as a template image to `templates/validation/` and its normalized coordinates are written to `config.yaml`.
+
 ### `info`
 
 Show configuration settings, loaded template counts, and directory paths.
@@ -149,7 +163,7 @@ Reads the image file using OpenCV (`cv2.imread`), with a PIL fallback for format
 
 `src/validation/screen_validator.py` - `SummoningScreenValidator.validate()`
 
-Runs 5 checks against the original (unprocessed) image. At least 3 must pass (configurable via `validation.required_checks`).
+Runs up to 6 checks against the original (unprocessed) image. At least 3 must pass (configurable via `validation.required_checks`).
 
 | Check | Criteria |
 |-------|----------|
@@ -158,6 +172,9 @@ Runs 5 checks against the original (unprocessed) image. At least 3 must pass (co
 | **color_signature** | Contains blue/purple background tones AND gold/yellow star tones |
 | **hero_regions** | Vertical edge structure detected (Canny edge detection) |
 | **star_regions** | Gold-colored pixels found in the middle portion (20-75% height) |
+| **screen_template** | Template match against validation templates (hard requirement) |
+
+The `screen_template` check runs when templates exist in `templates/validation/`. It is a **hard requirement** - if it fails, the image is rejected regardless of how many other checks pass. It searches a configured region first, then falls back to the full image, at scales 0.4-2.5x. Multiple templates are supported (all `.png` files in the directory).
 
 Can be skipped with `--skip-validation`.
 
@@ -196,6 +213,8 @@ Classifies the star region by matching pixel colors against known star color sig
 | 5-star | Gold | (248, 227, 129) | >= 1.5% of pixels |
 | 4-star | Silver | (160, 187, 195) | Position-specific (6-29%) |
 | 3-star | Bronze | (207, 132, 83) | >= 2.2% of pixels |
+
+**HSV gold detection (cross-device robustness):** In addition to RGB matching, gold pixels are also detected using HSV color space with configurable bounds (default H:15-30, S:100-255, V:100-255). The RGB and HSV gold masks are combined with `bitwise_or`. This ensures reliable gold detection across different devices (e.g. iPad screens where RGB values differ from iPhone).
 
 4-star silver thresholds vary by hero position to account for different background interference: `[6.22%, 29.11%, 22.68%, 23.22%, 6.10%]` for positions 1-5.
 
@@ -240,7 +259,7 @@ Results are always saved to CSV. Debug visualizations are optionally saved when 
 
 ### CSV (primary output)
 
-One row per analyzed image. Columns:
+One row per analyzed image, plus two summary rows at the bottom. Columns:
 
 ```
 filename, hero1_stars, hero2_stars, hero3_stars, hero4_stars, hero5_stars,
@@ -248,6 +267,12 @@ total_3star, total_4star, total_5star, detected_heroes, avg_confidence
 ```
 
 Star values: 0 = not detected/unopened, 3/4/5 = detected rating.
+
+**Summary rows** (always at the bottom):
+- `TOTAL` row: sum of `total_3star`, `total_4star`, `total_5star`, and `detected_heroes` across all data rows
+- `RATE(%)` row: appearance percentage of each star rating (`total_Nstar / detected_heroes * 100`)
+
+When appending (`--append`), existing data rows are preserved, old TOTAL/RATE rows are stripped, and new summary rows are recalculated from all data.
 
 ### JSON (session tracking)
 
@@ -287,7 +312,12 @@ Session files stored in `data/sessions/<uuid>.json`:
 
 ### Debug Visualizations
 
-Saved to `data/debug/debug_<filename>.png` when `--debug` is used. Shows the original image with bounding boxes and labels drawn over detected star regions. Color coding: yellow = 5-star, blue = 4-star, orange = 3-star, red = unopened.
+Saved to `data/debug/debug_<filename>.png` when `--debug` is used. Shows the original image with:
+- Bounding boxes and labels drawn over detected star regions. Color coding: yellow = 5-star, blue = 4-star, orange = 3-star, red = unopened.
+- Validation template region box (green = valid, red = invalid, yellow = no template configured).
+- Overall validation status text ("Validation: PASS" or "Validation: FAIL") at the top of the image.
+
+Debug images are also saved for images that fail validation, so the user can see why validation was rejected.
 
 ---
 
@@ -325,9 +355,11 @@ File: `config.yaml`
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| required_checks | 3 | Minimum checks that must pass (out of 5) |
+| required_checks | 3 | Minimum heuristic checks that must pass |
 | min_resolution | [400, 700] | Minimum image dimensions |
 | aspect_ratio_range | [0.45, 0.65] | Accepted portrait aspect ratio range |
+| template_region | null | Normalized [x1, y1, x2, y2] region for template search (set by `define-validation`) |
+| template_threshold | 0.7 | Minimum template match confidence for screen_template check |
 
 ### output
 
@@ -367,9 +399,10 @@ File: `config.yaml`
 |--------|-----------|---------|-------------|
 | `analyze_image` | image_path, save_debug=False, skip_validation=False, verbose=False | AnalysisResult | Full pipeline for one image |
 | `analyze_batch` | image_paths, save_debug, skip_validation, verbose | List[AnalysisResult] | Process multiple images sequentially |
-| `save_results_csv` | results, output_path, append=False | bool | Save/append results to CSV |
+| `save_results_csv` | results, output_path, append=False | bool | Save/append results to CSV with TOTAL/RATE(%) summary |
 | `save_results_json` | results, output_path | bool | Save results to JSON |
 | `print_summary` | results | None | Print aggregate statistics to console |
+| `_draw_validation_overlay` | vis_image, validation_result | None | Draw validation region box and status on debug image |
 
 ### src/detection/star_detector.py
 
@@ -419,9 +452,11 @@ File: `config.yaml`
 
 **Class `SummoningScreenValidator`** - Validates input images.
 
+Loads all `.png` templates from `templates/validation/` on init. When templates are present, the `screen_template` check acts as a hard requirement.
+
 | Method | Parameters | Returns | Description |
 |--------|-----------|---------|-------------|
-| `validate` | image | ValidationResult | Run all 5 validation checks |
+| `validate` | image | ValidationResult | Run all validation checks (up to 6) |
 
 **Class `ValidationResult`** - Validation outcome.
 
@@ -488,3 +523,11 @@ File: `config.yaml`
 | Method | Parameters | Description |
 |--------|-----------|-------------|
 | `define_from_image` | image_path | Define 5 star regions, saves normalized coordinates to config.yaml |
+
+### src/tools/define_validation_region.py
+
+**Class `ValidationRegionDefiner`** - Interactive GUI for defining a screen validation region.
+
+| Method | Parameters | Description |
+|--------|-----------|-------------|
+| `define_from_image` | image_path | Select a UI element, saves template to `templates/validation/` and region to config.yaml |
