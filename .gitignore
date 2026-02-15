@@ -46,6 +46,8 @@ data/debug*/
 *.png
 *.jpg
 *.jpeg
+!templates/**/*.png
+templates/old/
 !tests/fixtures/*.png
 !tests/fixtures/*.jpg
 
