@@ -129,6 +129,11 @@ class FEHAnalyzer:
                 print(f"\n{validation_result}")
 
             if not skip_validation and not validation_result.is_valid:
+                # Save debug image even for failed validation so user can see why
+                if save_debug:
+                    self._save_debug_visualization(
+                        image, [], filename, validation_result
+                    )
                 return AnalysisResult(
                     filename=filename,
                     success=False,
@@ -149,9 +154,7 @@ class FEHAnalyzer:
             # Save debug visualization if requested
             if save_debug:
                 self._save_debug_visualization(
-                    image,
-                    detection_results,
-                    filename
+                    image, detection_results, filename, validation_result
                 )
 
             return AnalysisResult(
@@ -206,19 +209,76 @@ class FEHAnalyzer:
         self,
         image: np.ndarray,
         detection_results: List,
-        filename: str
+        filename: str,
+        validation_result=None
     ):
-        """Save debug visualization showing detection results."""
+        """Save debug visualization showing detection and validation results."""
         debug_dir = Path(self.config.get('output.debug_dir', 'data/debug'))
         debug_dir.mkdir(parents=True, exist_ok=True)
 
-        # Create visualization
+        # Create visualization with detection boxes
         vis_image = self.detector.visualize_detection(image, detection_results)
+
+        # Draw validation region and result
+        self._draw_validation_overlay(vis_image, validation_result)
 
         # Save
         output_path = debug_dir / f"debug_{filename}"
         save_image(vis_image, str(output_path))
         print(f"  Debug image saved to: {output_path}")
+
+    def _draw_validation_overlay(self, vis_image: np.ndarray, validation_result=None):
+        """Draw the validation template region and match result on the image."""
+        height, width = vis_image.shape[:2]
+
+        # Draw validation region box
+        template_region = self.config.get('validation.template_region', None)
+        if template_region is None:
+            return
+
+        x1_r, y1_r, x2_r, y2_r = template_region
+        ref_res = self.config.get('detection.regions.reference_resolution', [width, height])
+        ref_w, ref_h = ref_res
+        ref_aspect = ref_w / ref_h
+        img_aspect = width / height
+
+        if img_aspect > ref_aspect:
+            scale = height / ref_h
+            x_offset = (width - ref_w * scale) / 2
+            y_offset = 0
+        else:
+            scale = width / ref_w
+            x_offset = 0
+            y_offset = (height - ref_h * scale) / 2
+
+        x1 = int(x_offset + x1_r * ref_w * scale)
+        y1 = int(y_offset + y1_r * ref_h * scale)
+        x2 = int(x_offset + x2_r * ref_w * scale)
+        y2 = int(y_offset + y2_r * ref_h * scale)
+
+        # Determine pass/fail color and label
+        if validation_result and 'screen_template' in validation_result.checks:
+            passed = validation_result.checks['screen_template']
+            color = (0, 255, 0) if passed else (0, 0, 255)  # Green if pass, red if fail
+            label = "VALID" if passed else "INVALID"
+        else:
+            color = (255, 255, 0)  # Yellow if no result available
+            label = "VALIDATION"
+
+        # Draw the region box
+        cv2.rectangle(vis_image, (x1, y1), (x2, y2), color, 3)
+
+        # Draw label above the box
+        label_y = max(y1 - 10, 25)
+        cv2.putText(vis_image, label, (x1, label_y),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
+
+        # Draw overall validation status at top of image
+        if validation_result:
+            overall = "PASS" if validation_result.is_valid else "FAIL"
+            overall_color = (0, 255, 0) if validation_result.is_valid else (0, 0, 255)
+            cv2.putText(vis_image, f"Validation: {overall}", (10, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, overall_color, 2)
 
     def save_results_json(
         self,

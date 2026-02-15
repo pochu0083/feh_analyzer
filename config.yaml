@@ -77,10 +77,10 @@ validation:
   - 0.45
   - 0.65
   template_region:
-  - 0.392
-  - 0.368066
-  - 0.606667
-  - 0.490255
+  - 0.445333
+  - 0.39955
+  - 0.545333
+  - 0.457271
   template_threshold: 0.7
 output:
   default_format: json

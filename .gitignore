@@ -41,6 +41,8 @@ htmlcov/
 
 # Data and results
 data/sessions/*.json
+data/results/
+data/debug*/
 *.png
 *.jpg
 *.jpeg
